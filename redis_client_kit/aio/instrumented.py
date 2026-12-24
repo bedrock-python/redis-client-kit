@@ -79,7 +79,8 @@ class InstrumentedRedis(Redis):
             if translated is not None:
                 raise translated from e
             raise
-        except Exception as e:
+        except BaseException as e:
+            # Not Exception: a cancelled or interrupted command did not succeed either.
             status = "error"
             _record_error(self._metrics, e)
             raise
@@ -119,7 +120,8 @@ class InstrumentedRedisCluster(RedisCluster):
             if translated is not None:
                 raise translated from e
             raise
-        except Exception as e:
+        except BaseException as e:
+            # Not Exception: a cancelled or interrupted command did not succeed either.
             status = "error"
             _record_error(self._metrics, e)
             raise
