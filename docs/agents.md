@@ -360,8 +360,10 @@ See rules 15 to 17.
     the log, not an exception. Only `CancelledError` and `KeyboardInterrupt` propagate.
 12. **SSL certificate paths are read when the client is built, not when it connects.**
     With `ssl.enabled`, `build_base_redis_kwargs` opens each configured PEM file and checks
-    its header, footer and base64 body: a malformed file raises `ValueError`, a missing one
-    raises `FileNotFoundError`. `ssl.cert_reqs` is mandatory once SSL is on.
+    the header, footer and base64 body of every certificate or key in it: a malformed file
+    raises `ValueError`, a missing one raises `FileNotFoundError`. A CA bundle, a chain,
+    comments, and `RSA` and `EC` keys are fine; an encrypted key is refused, since there is no
+    setting for its password. `ssl.cert_reqs` is mandatory once SSL is on.
 13. **The protocols are not `@runtime_checkable`.**
     `isinstance(settings, RedisSettingsProtocol)` raises `TypeError`. Subclass them for
     the type checker, or duck-type and let the factory's `AttributeError` find the gap.

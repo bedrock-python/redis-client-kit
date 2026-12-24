@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import re
 from pathlib import Path
 from typing import Literal, overload
 from urllib.parse import urlparse
@@ -116,25 +117,30 @@ def build_redis_retry(settings: RedisSettingsProtocol, *, asyncio: bool = False)
     return retry_class(backoff=NoBackoff(), retries=0)
 
 
-def _validate_pem_format(path: str | Path, file_type: str) -> None:
-    """Validate that the file at path is a valid PEM file of given type.
+# PKCS#8 has the bare label, the older formats name the algorithm. An ENCRYPTED key is left
+# out: there is no setting for its password, and OpenSSL would ask for it on the terminal.
+_PRIVATE_KEY_LABEL = "(?:RSA |EC )?PRIVATE KEY"
 
-    Checks for headers, footers, and that the content between them is valid base64.
+
+def _validate_pem_format(path: str | Path, file_type: str) -> None:
+    """Validate that the file at path holds PEM blocks of the given type, "CERTIFICATE" or "PRIVATE KEY".
+
+    Every such block has to be complete and valid base64. As for OpenSSL, there may be
+    several of them (a CA bundle, a chain), and what is around them (comments, blocks of
+    another type) is ignored.
     """
     p = Path(path)
-    content_str = p.read_text().strip()
-    header = f"-----BEGIN {file_type}-----"
-    footer = f"-----END {file_type}-----"
-
-    if not (content_str.startswith(header) and content_str.endswith(footer)):
+    content = p.read_text(encoding="utf-8", errors="replace")
+    label = _PRIVATE_KEY_LABEL if file_type == "PRIVATE KEY" else re.escape(file_type)
+    blocks = re.findall(f"-----BEGIN ({label})-----(.*?)-----END \\1-----", content, re.DOTALL)
+    if not blocks or len(blocks) != len(re.findall(f"-----BEGIN {label}-----", content)):
         raise ValueError(f"Invalid PEM format in {p}: missing {file_type} header/footer")
 
-    # Extract base64 content between header and footer
-    inner_content = content_str[len(header) : -len(footer)].replace("\n", "").replace("\r", "").strip()
-    try:
-        base64.b64decode(inner_content, validate=True)
-    except (ValueError, binascii.Error) as e:
-        raise ValueError(f"Invalid base64 content in PEM file {p}: {e!s}") from e
+    for _, body in blocks:
+        try:
+            base64.b64decode("".join(body.split()), validate=True)
+        except (ValueError, binascii.Error) as e:
+            raise ValueError(f"Invalid base64 content in PEM file {p}: {e!s}") from e
 
 
 def mask_redis_kwargs(kwargs: dict[str, object]) -> dict[str, object]:
