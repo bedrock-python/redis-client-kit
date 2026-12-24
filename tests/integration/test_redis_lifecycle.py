@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from unittest.mock import MagicMock
 
 import pytest
 from redis.exceptions import TimeoutError as RedisTimeoutError
@@ -331,3 +332,48 @@ def test__sync_health_check__full_noeviction_server__ping_says_healthy_and_the_w
     # Assert
     assert ping_only is True
     assert with_write_probe is False
+
+
+@pytest.mark.asyncio
+async def test__async_instrumented_client__single_connection_client__runs_commands_and_records_them(
+    redis_container: RedisContainer,
+) -> None:
+    # Arrange
+    settings = FakeRedisSettings()
+    settings.connection.host = redis_container.get_container_host_ip()
+    settings.connection.port = int(redis_container.get_exposed_port(redis_container.port))
+    metrics = MagicMock()
+    client = create_async_redis_client(settings, metrics=metrics)
+
+    # Act
+    try:
+        async with client.client() as connection:
+            ids = {await connection.client_id() for _ in range(3)}
+    finally:
+        await close_async_redis_client(client)
+
+    # Assert
+    assert len(ids) == 1
+    assert [call.kwargs["command"] for call in metrics.record_command.call_args_list] == ["CLIENT ID"] * 3
+
+
+def test__sync_instrumented_client__single_connection_client__runs_commands_and_records_them(
+    redis_container: RedisContainer,
+) -> None:
+    # Arrange
+    settings = FakeRedisSettings()
+    settings.connection.host = redis_container.get_container_host_ip()
+    settings.connection.port = int(redis_container.get_exposed_port(redis_container.port))
+    metrics = MagicMock()
+    client = create_redis_client(settings, metrics=metrics)
+
+    # Act
+    try:
+        with client.client() as connection:
+            ids = {connection.client_id() for _ in range(3)}
+    finally:
+        close_redis_client(client)
+
+    # Assert
+    assert len(ids) == 1
+    assert [call.kwargs["command"] for call in metrics.record_command.call_args_list] == ["CLIENT ID"] * 3
