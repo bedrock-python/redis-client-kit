@@ -160,6 +160,7 @@ settings = BaseRedisSettings(
     key_prefix="myapp",
     pool=RedisPoolSettings(
         max_connections=20,               # Maximum connections in pool
+        acquire_timeout=1.0,              # Wait for a free connection (seconds)
         socket_timeout=5.0,               # Socket operation timeout (seconds)
         socket_connect_timeout=5.0,       # Connection timeout (seconds)
         socket_keepalive=True,            # Enable TCP keepalive
@@ -171,6 +172,28 @@ settings = BaseRedisSettings(
     ),
 )
 ```
+
+### When every connection is in use
+
+A command that finds all `max_connections` connections in use waits up to `acquire_timeout`
+seconds for one to come back, and then raises `redis.exceptions.ConnectionError` ("No
+connection available."). The default is 1 second. A healthy pool gets a connection back within
+milliseconds, so a second is enough to drain a large burst. It is well below the default
+`socket_timeout` of 5 seconds on purpose: when Redis hangs, every connection is held for that
+long, and waiting as long again would only double the time until a command fails.
+
+Raise it, or `max_connections`, when commands such as `BLPOP` hold connections for a long time.
+The wait comes on top of `socket_connect_timeout` and `socket_timeout`, and `retry` does not
+repeat it.
+
+`acquire_timeout=0` raises at once, with `MaxConnectionsError` on a current redis-py. That is
+what every version up to 0.4 did, and a burst of more than `max_connections` commands failed on
+a healthy Redis. Code that catches `MaxConnectionsError` has to catch `ConnectionError`, its
+base class, now, or set `acquire_timeout=0`.
+
+The setting applies to single-node clients. A cluster client keeps redis-py's own pool per
+node and raises `MaxConnectionsError` at once. A settings object of your own without the
+attribute gets the default.
 
 ## Retry Settings
 
@@ -365,6 +388,7 @@ class MyCluster:
 @dataclass
 class MyPool:
     max_connections: int = 10
+    acquire_timeout: float = 1.0
     socket_timeout: float = 5.0
     socket_connect_timeout: float = 5.0
     socket_keepalive: bool = True

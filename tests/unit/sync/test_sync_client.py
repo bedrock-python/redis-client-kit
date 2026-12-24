@@ -1,5 +1,7 @@
 """Tests for sync Redis client factory and lifecycle."""
 
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -100,7 +102,10 @@ def test__create_redis_client__cluster_without_nodes__uses_primary_host(
     ids=["single-node", "cluster"],
 )
 def test__create_redis_client__retry_disabled__passes_zero_retries_to_client(
-    mock_redis_settings: MagicMock, cluster_mode: bool, expected_class: str
+    mock_redis_settings: MagicMock,
+    cluster_mode: bool,
+    expected_class: str,
+    connection_kwargs_of: Callable[[MagicMock], dict[str, Any]],
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = cluster_mode
@@ -112,7 +117,7 @@ def test__create_redis_client__retry_disabled__passes_zero_retries_to_client(
         create_redis_client(mock_redis_settings, metrics=mock_metrics)
 
         # Assert
-        retry = mock_class.call_args[1]["retry"]
+        retry = connection_kwargs_of(mock_class)["retry"]
         assert isinstance(retry, Retry)
         assert retry._retries == 0
         assert isinstance(retry._backoff, NoBackoff)
@@ -124,7 +129,10 @@ def test__create_redis_client__retry_disabled__passes_zero_retries_to_client(
     ids=["single-node", "cluster"],
 )
 def test__create_redis_client__username_set__passes_acl_user_to_client(
-    mock_redis_settings: MagicMock, cluster_mode: bool, expected_class: str
+    mock_redis_settings: MagicMock,
+    cluster_mode: bool,
+    expected_class: str,
+    connection_kwargs_of: Callable[[MagicMock], dict[str, Any]],
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = cluster_mode
@@ -135,8 +143,8 @@ def test__create_redis_client__username_set__passes_acl_user_to_client(
         create_redis_client(mock_redis_settings)
 
         # Assert
-        assert mock_class.call_args[1]["username"] == "app"
-        assert mock_class.call_args[1]["password"] == "password"
+        assert connection_kwargs_of(mock_class)["username"] == "app"
+        assert connection_kwargs_of(mock_class)["password"] == "password"
 
 
 def test__close_redis_client__valid_client__calls_close() -> None:

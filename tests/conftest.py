@@ -38,6 +38,7 @@ def mock_redis_settings() -> MagicMock:
     # Pool settings
     pool = MagicMock(spec=RedisPoolProtocol)
     pool.max_connections = 10
+    pool.acquire_timeout = 1.0
     pool.socket_timeout = None
     pool.socket_connect_timeout = None
     pool.socket_keepalive = True

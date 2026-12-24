@@ -6,7 +6,7 @@ import logging
 import time
 from typing import Any
 
-from redis import Redis
+from redis import BlockingConnectionPool, Redis
 from redis.cluster import RedisCluster
 from redis.exceptions import ConnectionError as RedisConnectionError
 
@@ -35,6 +35,17 @@ def _record_error(metrics: RedisMetricsProtocol, error: BaseException) -> None:
         logger.exception("Failed to record Redis error metrics")
 
 
+def _pool_stats(pool: Any) -> tuple[int, int]:
+    """Return the number of open connections and how many of them are in use."""
+    if isinstance(pool, BlockingConnectionPool):
+        # Its queue holds the idle connections, and None for each one not made yet.
+        size = len(pool._connections)
+        idle = sum(connection is not None for connection in pool.pool.queue.copy())
+        return size, max(0, size - idle)
+    in_use = len(getattr(pool, "_in_use_connections", ()))
+    return len(getattr(pool, "_available_connections", ())) + in_use, in_use
+
+
 class InstrumentedRedis(Redis):
     """Redis client with Prometheus metrics collection."""
 
@@ -52,13 +63,10 @@ class InstrumentedRedis(Redis):
         pool = self.connection_pool
         if pool:
             try:
-                # redis-py sync pool has _available_connections and _in_use_connections
-                available: list[Any] = getattr(pool, "_available_connections", [])
-                in_use: set[Any] = getattr(pool, "_in_use_connections", set())
-                pool_size = len(available) + len(in_use)
+                pool_size, checked_out = _pool_stats(pool)
                 self._metrics.record_pool_stats(
                     pool_size=pool_size,
-                    pool_checked_out=len(in_use),
+                    pool_checked_out=checked_out,
                 )
             except Exception:
                 logger.exception("Failed to record Redis pool metrics")

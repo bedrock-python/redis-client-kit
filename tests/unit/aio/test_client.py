@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -110,7 +112,10 @@ def test__create_async_redis_client__cluster_without_metrics__creates_uninstrume
     ids=["single-node", "cluster"],
 )
 def test__create_async_redis_client__retry_disabled__passes_zero_retries_to_client(
-    mock_redis_settings: MagicMock, cluster_mode: bool, expected_class: str
+    mock_redis_settings: MagicMock,
+    cluster_mode: bool,
+    expected_class: str,
+    connection_kwargs_of: Callable[[MagicMock], dict[str, Any]],
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = cluster_mode
@@ -122,7 +127,7 @@ def test__create_async_redis_client__retry_disabled__passes_zero_retries_to_clie
         create_async_redis_client(mock_redis_settings, metrics=mock_metrics)
 
         # Assert
-        retry = mock_class.call_args[1]["retry"]
+        retry = connection_kwargs_of(mock_class)["retry"]
         assert isinstance(retry, Retry)
         assert retry._retries == 0
         assert isinstance(retry._backoff, NoBackoff)
@@ -134,7 +139,10 @@ def test__create_async_redis_client__retry_disabled__passes_zero_retries_to_clie
     ids=["single-node", "cluster"],
 )
 def test__create_async_redis_client__username_set__passes_acl_user_to_client(
-    mock_redis_settings: MagicMock, cluster_mode: bool, expected_class: str
+    mock_redis_settings: MagicMock,
+    cluster_mode: bool,
+    expected_class: str,
+    connection_kwargs_of: Callable[[MagicMock], dict[str, Any]],
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = cluster_mode
@@ -145,8 +153,8 @@ def test__create_async_redis_client__username_set__passes_acl_user_to_client(
         create_async_redis_client(mock_redis_settings)
 
         # Assert
-        assert mock_class.call_args[1]["username"] == "app"
-        assert mock_class.call_args[1]["password"] == "password"
+        assert connection_kwargs_of(mock_class)["username"] == "app"
+        assert connection_kwargs_of(mock_class)["password"] == "password"
 
 
 @pytest.mark.asyncio
