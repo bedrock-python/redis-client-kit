@@ -35,3 +35,25 @@ def test__instrumented_redis_cluster__non_uvloop_runtime_error__reraises(mock_me
         mock_execute.side_effect = RuntimeError("Some other runtime error")
         with pytest.raises(RuntimeError, match="Some other runtime error"):
             client.execute_command("GET", "key")
+
+
+@pytest.mark.parametrize(
+    ("client_class", "base"),
+    [(InstrumentedRedis, "redis.Redis"), (InstrumentedRedisCluster, "redis.cluster.RedisCluster")],
+    ids=["single-node", "cluster"],
+)
+def test__sync_instrumented_clients__command_interrupted__is_counted_as_an_error(
+    mock_metrics: MagicMock, client_class: type, base: str
+) -> None:
+    # Arrange
+    with patch(f"{base}.__init__", return_value=None):
+        client = client_class(metrics=mock_metrics)
+        client.connection_pool = None
+
+    # Act
+    with patch(f"{base}.execute_command", side_effect=KeyboardInterrupt), pytest.raises(KeyboardInterrupt):
+        client.execute_command("GET", "key")
+
+    # Assert
+    assert mock_metrics.record_command.call_args.kwargs["status"] == "error"
+    mock_metrics.record_error.assert_called_once_with(error_type="KeyboardInterrupt")

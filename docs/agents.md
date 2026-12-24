@@ -252,6 +252,9 @@ Buckets are `REDIS_COMMAND_DURATION_BUCKETS` — `(0.0001, 0.0005, 0.001, 0.005,
 argument of `execute_command`, upper-cased — it is unbounded cardinality only if you send
 unbounded command names.
 
+`status` is `success` or `error`. A command cut off by a timeout or by the cancellation of
+its task is an `error`, with `error_type="CancelledError"`.
+
 `get_redis_metrics(prefix=None)` returns the one `RedisMetrics` per prefix on the default
 registry, creating it on the first call and handing the same instance back afterwards;
 `""` and `None` are the same unprefixed instance. Use it wherever the collector may be

@@ -1,5 +1,6 @@
 """Tests for exception handling in InstrumentedRedis."""
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -121,3 +122,19 @@ async def test__instrumented_redis_cluster__non_uvloop_runtime_error__reraises(m
         mock_execute.side_effect = RuntimeError("Some other runtime error")
         with pytest.raises(RuntimeError, match="Some other runtime error"):
             await client.execute_command("GET", "key")
+
+
+@pytest.mark.asyncio
+async def test__instrumented_redis_cluster__command_cancelled__is_counted_as_an_error(mock_metrics: MagicMock) -> None:
+    # Arrange
+    client = InstrumentedRedisCluster(host="localhost", port=6379, metrics=mock_metrics)
+
+    # Act
+    with patch("redis.asyncio.cluster.RedisCluster.execute_command", new_callable=AsyncMock) as mock_execute:
+        mock_execute.side_effect = asyncio.CancelledError()
+        with pytest.raises(asyncio.CancelledError):
+            await client.execute_command("GET", "key")
+
+    # Assert
+    assert mock_metrics.record_command.call_args.kwargs["status"] == "error"
+    mock_metrics.record_error.assert_called_once_with(error_type="CancelledError")
