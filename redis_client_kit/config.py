@@ -28,9 +28,14 @@ class RedisClusterProtocol(Protocol):
 
 
 class RedisPoolProtocol(Protocol):
-    """Protocol for Redis connection pool settings."""
+    """Protocol for Redis connection pool settings.
+
+    ``acquire_timeout`` may be left out of an object written before the field existed;
+    the factories then use ``DEFAULT_ACQUIRE_TIMEOUT_S``.
+    """
 
     max_connections: int
+    acquire_timeout: float
     socket_timeout: float
     socket_connect_timeout: float
     socket_keepalive: bool

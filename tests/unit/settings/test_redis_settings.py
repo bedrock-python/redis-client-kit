@@ -256,3 +256,9 @@ def test__base_redis_settings__metrics_enabled__configurable() -> None:
 
     # Assert
     assert settings.metrics_enabled is True
+
+
+@pytest.mark.parametrize("value", [-1, float("inf"), float("nan")])
+def test__redis_pool_settings__acquire_timeout_not_a_finite_wait__raises_validation_error(value: float) -> None:
+    with pytest.raises(ValidationError):
+        RedisPoolSettings(acquire_timeout=value)

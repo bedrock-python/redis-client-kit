@@ -120,7 +120,8 @@ client = create_async_redis_client(Settings())
 ```
 
 Every attribute the protocols name has to be there: the factory reads all of them and
-raises `AttributeError` on the first one missing.
+raises `AttributeError` on the first one missing. The one exception is
+`pool.acquire_timeout`, which defaults to a second.
 
 ## Settings
 
@@ -154,6 +155,7 @@ raises `AttributeError` on the first one missing.
 | | `require_full_coverage` | `True` | |
 | | `read_from_replicas` | `False` | |
 | `RedisPoolSettings` | `max_connections` | `10` | `ge=1` |
+| | `acquire_timeout` | `1.0` | seconds to wait for a free connection; `0` raises at once — rule 21 |
 | | `socket_timeout` | `5.0` | seconds |
 | | `socket_connect_timeout` | `5.0` | seconds |
 | | `socket_keepalive` | `True` | |
@@ -403,6 +405,14 @@ See rules 15 to 17.
     `redis_connection_errors_total{error_type="ConnectionError"}`. Catch
     `redis.exceptions.ConnectionError`, not `RuntimeError`. Any other `RuntimeError` is
     re-raised unchanged and counted under `RuntimeError`.
+21. **A command waits for a free connection, for a second by default.** With all
+    `pool.max_connections` in use, a single-node client waits `pool.acquire_timeout` seconds
+    and then raises `redis.exceptions.ConnectionError` ("No connection available."), which
+    `retry` does not repeat. `acquire_timeout=0` is the behaviour of versions up to 0.4:
+    `MaxConnectionsError` at once, on a healthy Redis, for any burst larger than the pool.
+    Catch `ConnectionError`, the base class of both. Cluster clients ignore the setting and
+    raise `MaxConnectionsError` at once. A command that blocks (`BLPOP`, a pubsub) holds its
+    connection all along, so size the pool for those.
 
 ## Common mistakes
 

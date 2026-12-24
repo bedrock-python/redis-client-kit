@@ -5,12 +5,17 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from redis.asyncio import Redis
+from redis.asyncio import BlockingConnectionPool, Redis, SSLConnection
 from redis.asyncio.cluster import ClusterNode, RedisCluster
 
 from ..config import RedisSettingsProtocol
 from ..protocols import RedisMetricsProtocol
-from ..utils import build_base_redis_kwargs, parse_redis_url_node
+from ..utils import (
+    build_base_redis_kwargs,
+    build_blocking_pool_kwargs,
+    get_acquire_timeout,
+    parse_redis_url_node,
+)
 from .instrumented import InstrumentedRedis, InstrumentedRedisCluster
 from .types import AsyncRedisClient
 
@@ -44,7 +49,12 @@ def create_async_redis_client(
 def _create_async_single_client(
     settings: RedisSettingsProtocol, metrics: RedisMetricsProtocol | None = None
 ) -> Redis | InstrumentedRedis:
-    """Create single-instance async Redis client with connection pool."""
+    """Create single-instance async Redis client with connection pool.
+
+    When every connection is in use, a command waits ``pool.acquire_timeout`` seconds for a
+    free one and then raises ``ConnectionError``. With ``0`` redis-py's own pool is used, which
+    raises ``MaxConnectionsError`` at once.
+    """
     logger.info(
         "Creating single Redis client",
         extra={"host": settings.connection.host, "port": settings.connection.port},
@@ -59,11 +69,17 @@ def _create_async_single_client(
         }
     )
 
-    if metrics is None:
-        return Redis(**client_kwargs)
+    acquire_timeout = get_acquire_timeout(settings)
+    if acquire_timeout > 0:
+        pool_kwargs = build_blocking_pool_kwargs(
+            client_kwargs, acquire_timeout=acquire_timeout, ssl_connection_class=SSLConnection
+        )
+        client_kwargs = {"connection_pool": BlockingConnectionPool(**pool_kwargs)}
 
-    client_kwargs["metrics"] = metrics
-    return InstrumentedRedis(**client_kwargs)
+    client = Redis(**client_kwargs) if metrics is None else InstrumentedRedis(metrics=metrics, **client_kwargs)
+    # A client handed a pool leaves it open when it is closed; this pool is nobody else's.
+    client.auto_close_connection_pool = True
+    return client
 
 
 def _create_async_cluster_client(

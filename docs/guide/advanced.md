@@ -389,6 +389,7 @@ settings = BaseRedisSettings(
     key_prefix="myapp",
     pool=RedisPoolSettings(
         max_connections=50,               # Pool size
+        acquire_timeout=1.0,              # Wait for a free connection, then raise
         socket_timeout=5.0,               # Command timeout
         socket_connect_timeout=2.0,       # Connection timeout
         socket_keepalive=True,            # TCP keepalive

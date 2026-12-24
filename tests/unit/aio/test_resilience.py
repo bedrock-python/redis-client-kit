@@ -1,7 +1,9 @@
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from redis.asyncio import RedisCluster
+from redis.asyncio import RedisCluster, SSLConnection
 from redis.asyncio.retry import Retry
 from redis.exceptions import BusyLoadingError, ClusterDownError, TimeoutError
 
@@ -17,7 +19,10 @@ from redis_client_kit import check_async_redis_health, create_async_redis_client
     ids=["single-node", "cluster"],
 )
 def test__create_async_redis_client__retry_enabled__passes_async_retry_to_client(
-    mock_redis_settings: MagicMock, cluster_mode: bool, expected_class: str
+    mock_redis_settings: MagicMock,
+    cluster_mode: bool,
+    expected_class: str,
+    connection_kwargs_of: Callable[[MagicMock], dict[str, Any]],
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = cluster_mode
@@ -30,12 +35,14 @@ def test__create_async_redis_client__retry_enabled__passes_async_retry_to_client
         create_async_redis_client(mock_redis_settings, metrics=mock_metrics)
 
         # Assert
-        retry = mock_class.call_args[1]["retry"]
+        retry = connection_kwargs_of(mock_class)["retry"]
         assert isinstance(retry, Retry)
         assert retry._retries == 5
 
 
-def test__create_async_redis_client__ssl_enabled__passes_ssl_config_to_client(mock_redis_settings: MagicMock) -> None:
+def test__create_async_redis_client__ssl_enabled__passes_ssl_config_to_client(
+    mock_redis_settings: MagicMock, connection_kwargs_of: Callable[[MagicMock], dict[str, Any]]
+) -> None:
     # Arrange
     mock_redis_settings.ssl.enabled = True
     mock_metrics = MagicMock()
@@ -48,8 +55,8 @@ def test__create_async_redis_client__ssl_enabled__passes_ssl_config_to_client(mo
         create_async_redis_client(mock_redis_settings, metrics=mock_metrics)
 
         # Assert
-        kwargs = mock_redis.call_args[1]
-        assert kwargs["ssl"] is True
+        kwargs = connection_kwargs_of(mock_redis)
+        assert kwargs["connection_class"] is SSLConnection
         assert kwargs["ssl_ca_certs"] == mock_redis_settings.ssl.ca_certs
         assert kwargs["ssl_certfile"] == mock_redis_settings.ssl.certfile
         assert kwargs["ssl_keyfile"] == mock_redis_settings.ssl.keyfile

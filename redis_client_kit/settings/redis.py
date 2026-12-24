@@ -2,6 +2,7 @@
 
 from typing import Literal
 
+from ..utils import DEFAULT_ACQUIRE_TIMEOUT_S
 from ._deps import BaseModel, BaseSettings, Field, SecretStr, model_validator
 
 
@@ -39,6 +40,15 @@ class RedisPoolSettings(BaseModel):  # type: ignore[misc]
     """Redis connection pool settings."""
 
     max_connections: int = Field(default=10, ge=1, description="Maximum pool connections")
+    acquire_timeout: float = Field(
+        default=DEFAULT_ACQUIRE_TIMEOUT_S,
+        ge=0,
+        allow_inf_nan=False,
+        description=(
+            "Seconds a command waits for a free connection when all are in use "
+            "(0 = raise at once; ignored in cluster mode)"
+        ),
+    )
     socket_timeout: float = Field(default=5.0, ge=0, description="Socket timeout in seconds")
     socket_connect_timeout: float = Field(default=5.0, ge=0, description="Connection timeout")
     socket_keepalive: bool = Field(default=True, description="Enable TCP keepalive")

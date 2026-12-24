@@ -1,14 +1,17 @@
 """Tests for sync Redis client retry logic and SSL validation."""
 
+from collections.abc import Callable
+from typing import Any
 from unittest.mock import MagicMock, patch
 
+from redis import SSLConnection
 from redis.retry import Retry
 
 from redis_client_kit.sync import create_redis_client
 
 
 def test__create_redis_client__retry_enabled__includes_retry_in_kwargs(
-    mock_redis_settings: MagicMock,
+    mock_redis_settings: MagicMock, connection_kwargs_of: Callable[[MagicMock], dict[str, Any]]
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = False
@@ -22,14 +25,14 @@ def test__create_redis_client__retry_enabled__includes_retry_in_kwargs(
         create_redis_client(mock_redis_settings, metrics=None)
 
         # Assert
-        kwargs = mock_redis.call_args[1]
+        kwargs = connection_kwargs_of(mock_redis)
         assert "retry" in kwargs
         retry = kwargs["retry"]
         assert isinstance(retry, Retry)
 
 
 def test__create_redis_client__ssl_enabled__includes_ssl_in_kwargs(
-    mock_redis_settings: MagicMock,
+    mock_redis_settings: MagicMock, connection_kwargs_of: Callable[[MagicMock], dict[str, Any]]
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = False
@@ -47,8 +50,8 @@ def test__create_redis_client__ssl_enabled__includes_ssl_in_kwargs(
         create_redis_client(mock_redis_settings, metrics=None)
 
         # Assert
-        kwargs = mock_redis.call_args[1]
-        assert kwargs["ssl"] is True
+        kwargs = connection_kwargs_of(mock_redis)
+        assert kwargs["connection_class"] is SSLConnection
         assert kwargs["ssl_cert_reqs"] == "required"
         assert kwargs["ssl_ca_certs"] == "/path/to/ca.pem"
         assert kwargs["ssl_certfile"] == "/path/to/cert.pem"
@@ -80,7 +83,7 @@ def test__create_redis_client__cluster_with_ssl__includes_ssl_in_kwargs(
 
 
 def test__create_redis_client__decode_responses_true__includes_in_kwargs(
-    mock_redis_settings: MagicMock,
+    mock_redis_settings: MagicMock, connection_kwargs_of: Callable[[MagicMock], dict[str, Any]]
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = False
@@ -92,13 +95,13 @@ def test__create_redis_client__decode_responses_true__includes_in_kwargs(
         create_redis_client(mock_redis_settings, metrics=None)
 
         # Assert
-        kwargs = mock_redis.call_args[1]
+        kwargs = connection_kwargs_of(mock_redis)
         assert kwargs["decode_responses"] is True
         assert kwargs["encoding"] == "utf-8"
 
 
 def test__create_redis_client__health_check_interval__includes_in_kwargs(
-    mock_redis_settings: MagicMock,
+    mock_redis_settings: MagicMock, connection_kwargs_of: Callable[[MagicMock], dict[str, Any]]
 ) -> None:
     # Arrange
     mock_redis_settings.cluster.enabled = False
@@ -109,5 +112,5 @@ def test__create_redis_client__health_check_interval__includes_in_kwargs(
         create_redis_client(mock_redis_settings, metrics=None)
 
         # Assert
-        kwargs = mock_redis.call_args[1]
+        kwargs = connection_kwargs_of(mock_redis)
         assert kwargs["health_check_interval"] == 60

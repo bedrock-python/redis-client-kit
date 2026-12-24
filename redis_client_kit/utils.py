@@ -3,7 +3,7 @@
 import base64
 import binascii
 from pathlib import Path
-from typing import Literal, overload
+from typing import Any, Literal, overload
 from urllib.parse import urlparse
 
 from redis.asyncio.retry import Retry as AsyncRetry
@@ -13,6 +13,12 @@ from redis.retry import Retry
 from .config import RedisSettingsProtocol
 
 WRITE_PROBE_TTL_S = 60
+
+# How long a command waits for a free connection when settings do not say. A healthy pool
+# gets one back within milliseconds, so a second drains a burst of thousands of commands.
+# It stays well below the default socket_timeout (5 s): when Redis hangs, every connection
+# is held for that long, and waiting as long again would only double the time to fail.
+DEFAULT_ACQUIRE_TIMEOUT_S = 1.0
 
 
 def parse_redis_url_node(node: str) -> tuple[str, int]:
@@ -81,6 +87,27 @@ def build_base_redis_kwargs(settings: RedisSettingsProtocol, *, asyncio: bool = 
     return kwargs
 
 
+def get_acquire_timeout(settings: RedisSettingsProtocol) -> float:
+    """Return ``pool.acquire_timeout``, or the default for a settings object without the field."""
+    return getattr(settings.pool, "acquire_timeout", DEFAULT_ACQUIRE_TIMEOUT_S)
+
+
+def build_blocking_pool_kwargs(
+    client_kwargs: dict[str, Any], *, acquire_timeout: float, ssl_connection_class: type
+) -> dict[str, Any]:
+    """Turn the keyword arguments of a ``Redis`` client into those of a ``BlockingConnectionPool``.
+
+    A client translates ``ssl`` into a connection class on its own; a pool has to be given
+    the class, and a plain connection takes no ``ssl_*`` argument.
+    """
+    pool_kwargs = {key: value for key, value in client_kwargs.items() if not key.startswith("ssl")}
+    if client_kwargs["ssl"]:
+        pool_kwargs.update({key: value for key, value in client_kwargs.items() if key.startswith("ssl_")})
+        pool_kwargs["connection_class"] = ssl_connection_class
+    pool_kwargs["timeout"] = acquire_timeout
+    return pool_kwargs
+
+
 @overload
 def build_redis_retry(settings: RedisSettingsProtocol, *, asyncio: Literal[False] = ...) -> Retry: ...
 
@@ -146,9 +173,12 @@ def mask_redis_kwargs(kwargs: dict[str, object]) -> dict[str, object]:
 
 
 __all__ = [
+    "DEFAULT_ACQUIRE_TIMEOUT_S",
     "WRITE_PROBE_TTL_S",
     "build_base_redis_kwargs",
+    "build_blocking_pool_kwargs",
     "build_redis_retry",
+    "get_acquire_timeout",
     "mask_redis_kwargs",
     "parse_redis_url_node",
 ]
