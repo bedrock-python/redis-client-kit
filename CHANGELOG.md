@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/bedrock-python/redis-client-kit/compare/redis-client-kit-v0.4.0...redis-client-kit-v0.5.0) (2026-12-24)
+
+
+### Features
+
+* wait for a free connection when the pool is exhausted ([#74](https://github.com/bedrock-python/redis-client-kit/issues/74)) ([5dc06ff](https://github.com/bedrock-python/redis-client-kit/commit/5dc06ff09c4e775f3a156f564904db806139ee45))
+
+
+### Bug Fixes
+
+* accept PEM bundles and RSA or EC private keys ([#75](https://github.com/bedrock-python/redis-client-kit/issues/75)) ([5bfb246](https://github.com/bedrock-python/redis-client-kit/commit/5bfb246ceb6adeee3c6a802de3b4e3b539e001c5))
+* count a cancelled or interrupted command as an error ([#77](https://github.com/bedrock-python/redis-client-kit/issues/77)) ([3700940](https://github.com/bedrock-python/redis-client-kit/commit/3700940b8899ec2edfaaa269edc70e5b5e99c604))
+* let client() work on an instrumented client ([#76](https://github.com/bedrock-python/redis-client-kit/issues/76)) ([1b4d5ca](https://github.com/bedrock-python/redis-client-kit/commit/1b4d5ca85c3dfb031054c65d54bf4e99687dbb76))
+
 ## [0.4.0](https://github.com/bedrock-python/redis-client-kit/compare/redis-client-kit-v0.3.0...redis-client-kit-v0.4.0) (2026-10-09)
 
 
