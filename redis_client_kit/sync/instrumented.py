@@ -53,6 +53,13 @@ class InstrumentedRedis(Redis):
         super().__init__(*args, **kwargs)
         self._metrics = metrics
 
+    def client(self) -> InstrumentedRedis:
+        """Return a single-connection client on the same pool, recording into the same metrics.
+
+        redis-py builds it from the class with its own arguments, and ``metrics`` is not one of them.
+        """
+        return type(self)(connection_pool=self.connection_pool, single_connection_client=True, metrics=self._metrics)
+
     def execute_command(self, *args: Any, **options: Any) -> Any:
         """Execute command and record metrics."""
         command = args[0] if args else "unknown"
