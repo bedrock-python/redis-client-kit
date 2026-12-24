@@ -275,6 +275,10 @@ settings = BaseRedisSettings(
 )
 ```
 
+`ca_certs` and `certfile` may hold several certificates, such as a CA bundle or a chain, and
+comments between them. `keyfile` takes a `PRIVATE KEY`, `RSA PRIVATE KEY` or `EC PRIVATE KEY`.
+An encrypted key raises `ValueError`: there is no setting for its password.
+
 ## Cluster Settings
 
 Configure Redis Cluster:

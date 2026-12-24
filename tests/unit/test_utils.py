@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -259,3 +260,29 @@ def test__mask_redis_kwargs__username__left_unmasked() -> None:
 
     # Assert
     assert masked == {"username": "app", "password": "********"}
+
+
+_CERTIFICATE = "-----BEGIN CERTIFICATE-----\nMIIBIjANBgkq\n-----END CERTIFICATE-----\n"
+
+
+@pytest.mark.parametrize(
+    ("content", "file_type", "message"),
+    [
+        (_CERTIFICATE + "-----BEGIN CERTIFICATE-----\nMIIBIjANBgkq\n", "CERTIFICATE", "Invalid PEM format"),
+        (_CERTIFICATE + _CERTIFICATE.replace("MIIB", "!!!!"), "CERTIFICATE", "Invalid base64 content"),
+        (_CERTIFICATE, "PRIVATE KEY", "Invalid PEM format"),
+        (_CERTIFICATE.replace("CERTIFICATE", "ENCRYPTED PRIVATE KEY"), "PRIVATE KEY", "Invalid PEM format"),
+        ("", "CERTIFICATE", "Invalid PEM format"),
+    ],
+    ids=["second-block-cut-off", "second-block-not-base64", "certificate-as-key", "encrypted-key", "empty"],
+)
+def test__validate_pem_format__unusable_file__raises_value_error(
+    tmp_path: Path, content: str, file_type: str, message: str
+) -> None:
+    # Arrange
+    path = tmp_path / "file.pem"
+    path.write_text(content)
+
+    # Act & Assert
+    with pytest.raises(ValueError, match=message):
+        _validate_pem_format(path, file_type)
