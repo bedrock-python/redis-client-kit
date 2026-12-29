@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/bedrock-python/redis-client-kit/compare/redis-client-kit-v0.5.0...redis-client-kit-v0.6.0) (2026-12-29)
+
+
+### Features
+
+* support Python 3.15 ([#79](https://github.com/bedrock-python/redis-client-kit/issues/79)) ([a9f3c12](https://github.com/bedrock-python/redis-client-kit/commit/a9f3c120cd36313eca76fbf34ad1d96aa5261541))
+
 ## [0.5.0](https://github.com/bedrock-python/redis-client-kit/compare/redis-client-kit-v0.4.0...redis-client-kit-v0.5.0) (2026-12-24)
 
 
